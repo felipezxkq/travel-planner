@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local data and configuration
+.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+data/
+var/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local artifacts
+backup.sql
+
+# Hosted demo: generated secrets (see deploy/azure/README.md)
+deploy/azure/secrets.parameters.json

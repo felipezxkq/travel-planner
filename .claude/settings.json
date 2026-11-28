@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make check)",
+      "Bash(make lint)",
+      "Bash(make types)",
+      "Bash(make test:*)",
+      "Bash(make evals)",
+      "Bash(make openapi)",
+      "Bash(make ps)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run pyright:*)",
+      "Bash(uv run pytest:*)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker compose logs:*)"
+    ],
+    "deny": [
+      "Edit(docs/assignment/**)",
+      "Write(docs/assignment/**)",
+      "Bash(make clean-data)",
+      "Bash(docker compose down -v:*)"
+    ]
+  }
+}

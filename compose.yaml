@@ -1,0 +1,141 @@
+# Full local stack. `make up` (or: cp .env.example .env && docker compose up --build).
+#
+# Start order: postgres -> migrate (one-shot: schema + test identities) -> core-api / core-worker.
+# The provider mock stands in for an external dependency: the application reaches it only through
+# TP_PROVIDER_BASE_URL (its public contract), never through its control port or its storage.
+
+name: travel-planner
+
+x-core: &core
+  build: ./services/core
+  environment: &core-env
+    TP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    TP_SESSION_SECRET: ${TP_SESSION_SECRET:?copy .env.example to .env and set TP_SESSION_SECRET}
+    TP_PROVIDER_BASE_URL: ${TP_PROVIDER_BASE_URL:-http://provider-mock:4010/v1}
+    TP_PROVIDER_TOKEN: ${TP_PROVIDER_TOKEN:-travel-demo-token}
+    TP_MCP_ALLOWED_HOSTS: core-api:8000,core-api,localhost:*,127.0.0.1:*
+    TP_SEARCH_CACHE_TTL_S: ${TP_SEARCH_CACHE_TTL_S:-60}
+    TP_LOG_LEVEL: ${TP_LOG_LEVEL:-INFO}
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/<major>/, so the volume mounts here
+      # (not at the older /var/lib/postgresql/data).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *core
+    command: ["python", "-m", "travel_core.migrate"]
+    environment:
+      <<: *core-env
+      TP_SEED_DEMO: ${TP_SEED_DEMO:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  core-api:
+    <<: *core
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      provider-mock:
+        condition: service_healthy
+    volumes:
+      - documents:/data/documents
+    ports:
+      # Localhost only, for development tools and the evaluation runner (which talks MCP directly).
+      # Browsers use the web container; the MCP endpoint is not proxied there.
+      - "127.0.0.1:${CORE_PORT:-8001}:8000"
+    healthcheck:
+      # Ready = database reachable, schema at the expected revision, change listener connected.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5s
+    stop_grace_period: 20s
+
+  core-worker:
+    <<: *core
+    command: ["python", "-m", "travel_core.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      provider-mock:
+        condition: service_healthy
+    volumes:
+      - documents:/data/documents
+    # Longer than TP_SHUTDOWN_GRACE_S so a step in progress can finish before SIGKILL.
+    stop_grace_period: 30s
+
+  assistant:
+    build: ./services/assistant
+    environment:
+      # The model is optional. Without a credential the stack runs and the assistant reports that
+      # it is not configured. TA_PROVIDER selects Azure AI Foundry ("azure_openai") or Anthropic.
+      TA_PROVIDER: ${TA_PROVIDER:-azure_openai}
+      AZURE_FOUNDRY_ENDPOINT: ${AZURE_FOUNDRY_ENDPOINT:-}
+      AZURE_FOUNDRY_API_KEY: ${AZURE_FOUNDRY_API_KEY:-}
+      AZURE_FOUNDRY_CHAT_DEPLOYMENT: ${AZURE_FOUNDRY_CHAT_DEPLOYMENT:-gpt-6-luna}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TA_MODEL: ${TA_MODEL:-claude-opus-5-5}
+      TA_EFFORT: ${TA_EFFORT:-medium}
+      TA_MCP_URL: http://core-api:8000/mcp
+      TA_LOG_LEVEL: ${TA_LOG_LEVEL:-INFO}
+    depends_on:
+      core-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/assistant/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+
+  provider-mock:
+    build: ./services/provider-mock
+    environment:
+      PROVIDER_TOKENS: ${PROVIDER_TOKENS:-travel-demo-token,travel-demo-token-2}
+      QUOTE_TTL_SECONDS: ${QUOTE_TTL_SECONDS:-900}
+    volumes:
+      - mock-data:/data
+    ports:
+      # Published on localhost only, for the demo walkthrough and tests. 4011 is the control API,
+      # which is not part of the provider contract and which the application never calls.
+      - "127.0.0.1:${MOCK_PUBLIC_PORT:-4010}:4010"
+      - "127.0.0.1:${MOCK_CONTROL_PORT:-4011}:4011"
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    depends_on:
+      core-api:
+        condition: service_healthy
+      assistant:
+        condition: service_healthy
+      # The proxy resolves every backend name when it starts, including the mock's control API
+      # (closed here: MOCK_CONTROL_KEY is not set; the control port is published on localhost).
+      provider-mock:
+        condition: service_started
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  documents:
+  mock-data:
