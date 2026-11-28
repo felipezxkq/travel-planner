@@ -91,7 +91,7 @@ runs linting, type checks and every test suite. Individual targets: `make lint`,
 | --- | --- | --- |
 | `services/core` (155 tests) | API, permissions, concurrency, booking protocol, documents, SSE, MCP, money, itinerary rules | A real PostgreSQL (started by `make test-db`) and the real provider mock as a subprocess over HTTP. No fakes. |
 | `services/provider-mock` (226 tests) | Contract semantics with the contract sentence quoted in each test, 24-way concurrency, persistence across restart, Schemathesis against the unmodified contract | None |
-| `services/assistant` (16 tests) | The agent loop with a scripted model against a real in-process MCP server; request shape, stream assembly and error mapping of both model clients | None; no model access |
+| `services/assistant` (19 tests) | The agent loop with a scripted model against a real in-process MCP server; request shape, stream assembly and error mapping of both model clients | None; no model access |
 | `web` | Type check against generated API types, unit tests, production build | None |
 
 Evaluations run against the running stack:
@@ -103,6 +103,7 @@ make evals
 | Suite | Model access | Result at the time of writing |
 | --- | --- | --- |
 | `deterministic` (`make evals`) | No | 33 of 33 checks pass |
+| `hosted` (the part of `deterministic` that needs only the public entry point) | No | 21 of 21 pass against the Azure demo, see [deploy/azure/README.md](deploy/azure/README.md) |
 | `resilience` (`cd evals && uv run python run_evals.py --suite resilience`) | No | 7 of 7 pass: worker killed mid-booking; database, API and provider restarted |
 | `live` (`make evals-live`) | Yes, costs money | 8 of 8 scenarios pass in 3 of 3 runs each with `gpt-6-luna` on Azure AI Foundry (24 answers, 127,403 input and 5,703 output tokens, about $0.016). Not run with the Anthropic provider. Setup is in [evals/README.md](evals/README.md) |
 

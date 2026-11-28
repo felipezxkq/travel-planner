@@ -57,9 +57,24 @@ Running the code against real dependencies found real defects that reading it ha
 | The model-backed suite marked a correct answer as wrong: the model wrote "can’t" with a typographic apostrophe and the check only knew the plain one. | Reading the failed answer that the runner prints; the check was fixed, the model was right. |
 | Azure rejected the first real request: function tools are not accepted with reasoning enabled for that deployment on Chat Completions. | The first live call; requests now turn reasoning off, and this is documented as a limitation. |
 | A resilience check assumed the provider had committed a booking that the mock had in fact cancelled when the client died. | Running the resilience suite; the scenario was corrected to use a commit-then-stall fault. |
+| The assistant's sign-in with a managed identity failed on its first request in Azure: the identity library's async client needs an HTTP package that it does not install by itself. The unit test had passed because it used a stand-in credential. | The first question asked of the hosted demo. The package was added, and a test now builds the real credential, which fails on any machine if the package is missing. |
+
+## The hosted demo
+
+The Azure deployment ([`deploy/azure/`](../deploy/azure/README.md)) was written and applied by the agent with the Azure CLI. What was checked against the hosted address, not assumed:
+
+- The `hosted` evaluation suite: 21 of 21 checks (the 15 retrieval cases and the booking and document workflow across API, worker, provider and the mounted file share).
+- Two questions to the assistant: it answered from tool results with grounded prices, and refused to book.
+- A change made by one user appeared in another user's open browser without a reload.
+- The MCP endpoint and the mock's control API answer 404 from outside; the control API opens only with its key.
+- Running the deploy script a second time released a new version without errors.
+
+Two things about the platform had to be found by trying. PostgreSQL could not be created in two regions that the capability listing reported as available for this subscription, and the subscription allows one Container Apps environment at a time. Neither is visible in documentation or code; both changed where and how the demo was deployed.
 
 ## What has not been verified
 
 - **The Anthropic provider against the real API.** No Anthropic key was available. The assistant was verified live with the Azure AI Foundry provider instead (8 scenarios, 3 runs each, all passing; see [`evals/README.md`](../evals/README.md)).
 - **The frontend end to end in an automated way.** It is type-checked against the generated API types and unit-tested; the workflows were exercised by hand.
 - **Scaling numbers** in the architecture document are estimates, not measurements.
+- **The model-backed evaluation suite against the hosted demo.** It ran against the local stack only; the hosted assistant was checked with two questions.
+- **Restart and failure behavior of the hosted demo.** The resilience suite kills local containers; nothing equivalent was run in Azure.

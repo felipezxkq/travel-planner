@@ -11,6 +11,7 @@ Take-home implementation of the assignment in `docs/assignment/` (read `candidat
 | `services/provider-mock/` | Mock of the external travel provider defined by `docs/assignment/openAPI.json`. Separate package, own SQLite store. Shares **no** code with `core`. |
 | `web/` | React + Vite SPA. API types are generated from core's OpenAPI. |
 | `evals/` | Search and assistant evaluations (deterministic and model-backed, kept apart). |
+| `deploy/azure/` | The hosted demo: Bicep template and deploy script for Azure Container Apps. Deploying or deleting cloud resources costs money and needs the user's go-ahead. |
 | `docs/` | Architecture, decisions, traceability matrix, contract ambiguities, demo walkthrough, AI usage note. |
 
 ## Commands

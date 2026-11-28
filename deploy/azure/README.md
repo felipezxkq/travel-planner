@@ -26,6 +26,8 @@ Needs the Azure CLI (signed in), Docker, and an existing Azure AI Foundry resour
 FOUNDRY_NAME=<foundry-resource> FOUNDRY_RESOURCE_GROUP=<its-resource-group> ./deploy/azure/deploy.sh
 ```
 
+`LOCATION` (default `eastus`) and `RESOURCE_GROUP` (default `rg-travel-planner`) are environment variables too. Not every subscription can create PostgreSQL Flexible Server in every region, even when Azure's capability listing says it can; if the database step fails with `SkuNotAvailable`, choose another region. The demo for this submission runs in `centralus` for that reason.
+
 The script is safe to re-run, and a release is the same command:
 
 1. **Platform**: registry, database, storage, environment, spending alert.
@@ -67,6 +69,16 @@ curl -H "X-Mock-Control-Key: $KEY" https://<web-address>/mock-control/control/st
 Every `curl http://localhost:4011/control/...` command in [`docs/demo.md`](../../docs/demo.md) works the same way against `https://<web-address>/mock-control/control/...` with that header. Without the key, or with the key unset (the default everywhere else), the path answers 404. The key guards a test double only.
 
 **Anyone with the address can use the demo**, because sign-in uses the assignment's test identities. The data is fictional. The one thing a visitor can spend is model tokens, which the deployment's tokens-per-minute quota caps.
+
+## What was verified on the hosted demo
+
+- `uv run python run_evals.py --suite hosted --api-url <web-address> --web-url <web-address> --mock-control <web-address>/mock-control`, with `MOCK_CONTROL_KEY` set: 21 of 21 checks. This covers search through the internal provider address, a booking carried out by the worker, and a document written by the worker to the file share and downloaded through the API.
+- The assistant answered two questions using its managed identity and the MCP endpoint over the internal ingress.
+- Live updates reach an open browser through the platform's ingress.
+- From outside, `/mcp` and `/mock-control/` (without the key) answer 404, and plain HTTP redirects to HTTPS.
+- A second run of `deploy.sh` (a release) completed and the applications came back healthy.
+
+Not verified there: the resilience suite (it kills local containers), the model-backed evaluation suite, and behavior under load.
 
 ## Cost
 

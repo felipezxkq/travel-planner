@@ -5,6 +5,7 @@ Reproducible evaluations of search and assistant behavior. All of them run again
 | Suite | Needs a model? | Cost | Command | What it shows |
 | --- | --- | --- | --- | --- |
 | `deterministic` | No | None | `make evals` | Retrieval over 15 golden cases (precision, recall, exact order); the assistant's tool discovery, permissions and error propagation through the real MCP endpoint, driven by a scripted model; the booking and document workflow across API, worker, provider and storage. |
+| `hosted` | No | None | See [`deploy/azure/README.md`](../deploy/azure/README.md) | The retrieval cases and the workflow from `deterministic`, through the public entry point only. For a deployment where the MCP endpoint is not reachable from outside (21 of 21 on the Azure demo). |
 | `resilience` | No | None | `cd evals && uv run python run_evals.py --suite resilience` | Kills the worker with SIGKILL in the middle of a booking and restarts the database, API and provider mock; then checks that nothing was lost or duplicated. Takes about 90 seconds. |
 | `live` | Yes | About $0.02 with `gpt-6-luna`; see below | `make evals-live` | The real model's behavior: grounded prices, "nothing suitable", refusal to book, reporting tool failures and partial results, spotting conflicts, ignoring instructions embedded in data, revealing nothing to a non-participant. |
 

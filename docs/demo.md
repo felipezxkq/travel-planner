@@ -1,10 +1,25 @@
 # Demo walkthrough
 
-Start the stack with `make up` and open <http://localhost:8080>. The seeded trip "Lisbon in June" (10 to 13 June 2030, 2 travelers, 1500.00 USD) has Alice as organizer, Bob as editor and Carol as viewer. Dave is not a participant.
+Start the stack with `make up` and open <http://localhost:8080>, or open the hosted demo (its address comes with the submission). The seeded trip "Lisbon in June" (10 to 13 June 2030, 2 travelers, 1500.00 USD) has Alice as organizer, Bob as editor and Carol as viewer. Dave is not a participant.
 
-Failure scenarios are triggered with the provider mock's control API on port 4011. That API is not part of the provider contract and the application never calls it; here it plays the role of "the outside world misbehaving". `curl` commands below can be pasted as they are.
+Failure scenarios are triggered with the provider mock's control API. That API is not part of the provider contract and the application never calls it; here it plays the role of "the outside world misbehaving". The commands below use a small shell function, `mock`. Define it once for where you are running:
 
-To start over: `curl -s -X POST localhost:4011/control/reset` resets the provider; `make clean-data && make up` resets everything.
+```bash
+# Local stack: the control API is published on localhost only.
+mock() { curl -s "http://localhost:4011$1" "${@:2}"; }
+```
+
+```bash
+# Hosted demo: the same API behind the web entry point, for requests that carry the control key
+# (see deploy/azure/README.md).
+WEB=https://<web-address>
+KEY=$(python3 -c "import json; print(json.load(open('deploy/azure/secrets.parameters.json'))['parameters']['mockControlKey']['value'])")
+mock() { curl -s -H "X-Mock-Control-Key: $KEY" "$WEB/mock-control$1" "${@:2}"; }
+```
+
+To start over: `mock /control/reset -X POST` resets the provider; locally, `make clean-data && make up` resets everything.
+
+Scenarios 8 and 9 kill a process and tamper with a stored file, so they need the local stack.
 
 ## 1. Main workflow
 
@@ -19,7 +34,7 @@ To start over: `curl -s -X POST localhost:4011/control/reset` resets the provide
 ## 2. Price changed before booking (US-07)
 
 ```bash
-curl -s -X PATCH localhost:4011/control/offers/offer-activity-003 -H 'content-type: application/json' -d '{"price":"175.00"}'
+mock /control/offers/offer-activity-003 -X PATCH -H 'content-type: application/json' -d '{"price":"175.00"}'
 ```
 
 Add `offer-activity-003` first (150.00), run the command, then click **Book…**. The dialog highlights "Price: 150.00 USD → 175.00 USD" and the confirm button names the new price. To see the race instead, open the dialog first, run the command, then confirm: the booking ends as "Not booked: the price or terms changed", with the next step.
@@ -27,7 +42,7 @@ Add `offer-activity-003` first (150.00), run the command, then click **Book…**
 ## 3. Lost response: unknown, then reconciled, never doubled (US-08)
 
 ```bash
-curl -s -X POST localhost:4011/control/faults -H 'content-type: application/json' \
+mock /control/faults -X POST -H 'content-type: application/json' \
   -d '{"operation":"createBooking","kind":"stall_after_commit","delay_ms":20000,"count":3}'
 ```
 
@@ -42,7 +57,7 @@ With a single fault (`"count":1`) the same thing happens, but the unknown state 
 Check the provider's side (exactly one booking for that reference):
 
 ```bash
-curl -s localhost:4011/control/state | python3 -c "import json,sys; [print(b['booking']['clientReference'], b['booking']['status']) for b in json.load(sys.stdin)['bookings']]"
+mock /control/state | python3 -c "import json,sys; [print(b['booking']['clientReference'], b['booking']['status']) for b in json.load(sys.stdin)['bookings']]"
 ```
 
 ## 4. Partial bookings (US-08)
@@ -50,13 +65,13 @@ curl -s localhost:4011/control/state | python3 -c "import json,sys; [print(b['bo
 Add two options. Make one unavailable after you confirm it but before the worker sends it (confirm, then immediately run):
 
 ```bash
-curl -s -X PATCH localhost:4011/control/offers/offer-activity-007 -H 'content-type: application/json' -d '{"available":false}'
+mock /control/offers/offer-activity-007 -X PATCH -H 'content-type: application/json' -d '{"available":false}'
 ```
 
 Simpler to reproduce: make the provider slow to give yourself time.
 
 ```bash
-curl -s -X POST localhost:4011/control/faults -H 'content-type: application/json' -d '{"operation":"createBooking","kind":"error_503","count":2}'
+mock /control/faults -X POST -H 'content-type: application/json' -d '{"operation":"createBooking","kind":"error_503","count":2}'
 ```
 
 Confirm both bookings, then run the `PATCH` above. One ends confirmed, the other "Not booked"; both stay visible, each with its own explanation and next steps. Nothing is rolled back.
@@ -64,22 +79,22 @@ Confirm both bookings, then run the `PATCH` above. One ends confirmed, the other
 ## 5. Pending at the provider, then failed
 
 ```bash
-curl -s -X PUT localhost:4011/control/booking-outcome -H 'content-type: application/json' \
+mock /control/booking-outcome -X PUT -H 'content-type: application/json' \
   -d '{"mode":"pending","resolve_to":"failed","resolve_after_ms":8000,"failure_code":"SUPPLIER_DECLINED","failure_message":"The supplier declined the reservation."}'
 ```
 
-Book an option: it shows "Pending: the provider accepted the request and is processing it", then "Failed: the provider could not complete the booking". Restore the default with `curl -s -X POST localhost:4011/control/reset`.
+Book an option: it shows "Pending: the provider accepted the request and is processing it", then "Failed: the provider could not complete the booking". Restore the default with `mock /control/reset -X POST`.
 
 ## 6. Supplier outages in search (US-03)
 
 ```bash
-curl -s -X PUT localhost:4011/control/suppliers/supplier-c -H 'content-type: application/json' -d '{"mode":"unavailable"}'
+mock /control/suppliers/supplier-c -X PUT -H 'content-type: application/json' -d '{"mode":"unavailable"}'
 ```
 
 Search activities with "fresh results" ticked: **partial results**, with a warning naming `supplier-c`, and Supplier A's options still usable. Take `supplier-a` down too: the search **fails** clearly instead of looking empty. A rate-limited supplier:
 
 ```bash
-curl -s -X PUT localhost:4011/control/suppliers/supplier-c -H 'content-type: application/json' -d '{"mode":"rate_limited","retry_after":7}'
+mock /control/suppliers/supplier-c -X PUT -H 'content-type: application/json' -d '{"mode":"rate_limited","retry_after":7}'
 ```
 
 Search activities from `supplier-c` only: "rate limiting … try again in 7 s".
@@ -91,7 +106,7 @@ Open the trip as Alice in one window and Bob in another. In both, start editing 
 ## 8. Worker killed in the middle of a booking
 
 ```bash
-curl -s -X POST localhost:4011/control/faults -H 'content-type: application/json' \
+mock /control/faults -X POST -H 'content-type: application/json' \
   -d '{"operation":"createBooking","kind":"stall_after_commit","delay_ms":8000}'
 ```
 
