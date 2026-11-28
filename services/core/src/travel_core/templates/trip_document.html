@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ trip.name }}: trip summary</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; line-height: 1.45; }
+  h1 { margin-bottom: 0.2rem; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #d5dbe3; padding-bottom: 0.2rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; }
+  th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #e6eaf0; vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .meta { color: #515c6b; font-size: 0.92rem; }
+  .box { background: #f4f6f9; border: 1px solid #d5dbe3; border-radius: 6px; padding: 0.7rem 0.9rem; margin: 1rem 0; }
+  .tag { display: inline-block; border: 1px solid #99a3b1; border-radius: 4px; padding: 0 0.35rem; font-size: 0.82rem; }
+  .muted { color: #515c6b; }
+</style>
+</head>
+<body>
+<h1>{{ trip.name }}</h1>
+<p class="meta">{{ trip.destinations | join(", ") }} · {{ trip.starts_on }} to {{ trip.ends_on }} · {{ trip.travelers }} traveler(s)</p>
+
+<div class="box">
+  <strong>What this document represents.</strong>
+  Trip version {{ trip_seq }} as it was on {{ snapshot_at }} (UTC). Changes made to the trip after that moment are
+  not reflected here; generate a new document to capture them.
+  <br><span class="muted">Trip id {{ trip.id }} · content fingerprint {{ content_key[:16] }}</span>
+</div>
+
+<h2>Itinerary</h2>
+{% if items %}
+<table>
+  <thead><tr><th>#</th><th>Option</th><th>When</th><th>Supplier</th><th class="num">Price (USD)</th><th>Price status</th></tr></thead>
+  <tbody>
+  {% for item in items %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td><strong>{{ item.title }}</strong> <span class="tag">{{ item.category }}</span><br>
+          <span class="muted">{{ item.description }}{% if item.origin %} · from {{ item.origin }}{% endif %} · {{ item.destination }} · {{ item.travelers }} traveler(s)</span>
+          {% if item.restrictions %}<br><span class="muted">Restrictions: {{ item.restrictions | join("; ") }}</span>{% endif %}</td>
+      <td>{{ item.starts_at }}<br>{{ item.ends_at }}</td>
+      <td>{{ item.provider_id }}</td>
+      <td class="num">{{ item.price }}</td>
+      <td>{% if item.price_kind == "confirmed" %}Confirmed booking price
+          {% elif item.price_kind == "pending" %}Booking requested, not confirmed
+          {% else %}Estimate{% if item.price_expired %} (quote expired){% endif %}{% if not item.available %} (unavailable when last checked){% endif %}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No options have been selected.</p>
+{% endif %}
+
+<h2>Costs</h2>
+<table>
+  <thead><tr><th>Option</th><th>Kind</th><th>Note</th><th class="num">Amount (USD)</th></tr></thead>
+  <tbody>
+  {% for line in budget.lines %}
+    <tr><td>{{ line.title }}</td><td>{{ line.kind }}</td><td class="muted">{{ line.note }}</td><td class="num">{{ line.amount }}</td></tr>
+  {% endfor %}
+    <tr><td colspan="3">Confirmed bookings</td><td class="num">{{ budget.confirmed }}</td></tr>
+    <tr><td colspan="3">Requested or unresolved bookings</td><td class="num">{{ budget.pending }}</td></tr>
+    <tr><td colspan="3">Estimates (not booked, not guaranteed)</td><td class="num">{{ budget.estimated }}</td></tr>
+    <tr><td colspan="3"><strong>Total</strong></td><td class="num"><strong>{{ budget.total }}</strong></td></tr>
+    <tr><td colspan="3">Budget</td><td class="num">{{ budget.budget }}</td></tr>
+    <tr><td colspan="3">{% if budget.over_budget %}<strong>Over budget by</strong>{% else %}Remaining{% endif %}</td><td class="num">{{ budget.remaining }}</td></tr>
+  </tbody>
+</table>
+<p class="meta">All amounts are USD. Totals are exact sums; no rounding is applied.</p>
+
+<h2>Bookings</h2>
+{% if bookings %}
+<table>
+  <thead><tr><th>Option</th><th>Status</th><th>Reference</th><th class="num">Accepted price (USD)</th><th>Last update (UTC)</th></tr></thead>
+  <tbody>
+  {% for booking in bookings %}
+    <tr>
+      <td>{{ booking.item_title }}</td>
+      <td><strong>{{ booking.outcome }}</strong><br><span class="muted">{{ booking.headline }}</span></td>
+      <td class="muted">{{ booking.client_reference }}{% if booking.provider_booking_id %}<br>provider: {{ booking.provider_booking_id }}{% endif %}</td>
+      <td class="num">{{ booking.accepted_price }}</td>
+      <td>{{ booking.updated_at }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No bookings have been requested.</p>
+{% endif %}
+
+{% if findings %}
+<h2>Things to check</h2>
+<ul>
+{% for finding in findings %}<li>{{ finding.message }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+
+<h2>Participants</h2>
+<ul>
+{% for member in members %}<li>{{ member.user.display_name }} ({{ member.role }})</li>
+{% endfor %}
+</ul>
+
+<h2>How to read this document</h2>
+<ul>
+{% for rule in rules %}<li>{{ rule }}</li>
+{% endfor %}
+</ul>
+</body>
+</html>

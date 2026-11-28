@@ -1,0 +1,10 @@
+.venv/
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+var/
+tests/
+Dockerfile
+.dockerignore
+openapi.json
