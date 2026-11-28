@@ -12,6 +12,7 @@ dependencies = [
     "mcp>=2.0",
     "openai>=2",
     "azure-identity>=1.19",
+    "aiohttp>=3.10",
 ]
 
 [dependency-groups]

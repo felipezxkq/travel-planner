@@ -9,7 +9,7 @@ TEST_DB_PORT ?= 55432
 export TP_TEST_DATABASE_URL ?= postgresql+psycopg://travel:travel@localhost:$(TEST_DB_PORT)/travel_test
 
 .PHONY: help up down logs ps clean-data check lint types test test-core test-mock test-assistant test-web \
-        test-db test-db-stop openapi evals evals-live backup
+        test-db test-db-stop openapi evals evals-live backup azure-deploy azure-down
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -85,3 +85,9 @@ evals: ## Deterministic evaluations against the running stack (no model access, 
 
 evals-live: ## Model-backed assistant evaluations (needs ANTHROPIC_API_KEY; spends money, see evals/README.md)
 	cd evals && uv run python run_evals.py --suite live
+
+azure-deploy: ## Deploy or update the hosted demo on Azure Container Apps (see deploy/azure/README.md)
+	./deploy/azure/deploy.sh
+
+azure-down: ## DELETE the hosted demo and its data
+	./deploy/azure/down.sh --yes

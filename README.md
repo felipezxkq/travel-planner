@@ -12,6 +12,7 @@ It implements the assignment in [`docs/assignment/`](docs/assignment/) (supplied
 | [docs/contract-ambiguities.md](docs/contract-ambiguities.md) | Where the provider contract is ambiguous and the reading chosen |
 | [docs/ai-usage.md](docs/ai-usage.md) | How AI was used and how its output was verified |
 | [evals/README.md](evals/README.md) | Search and assistant evaluations, setup and cost |
+| [deploy/azure/README.md](deploy/azure/README.md) | The hosted demo on Azure Container Apps: what runs where, how to deploy and remove it |
 
 ## Run it
 
@@ -69,7 +70,7 @@ The assistant is optional. Without a credential the stack runs and the assistant
 
 Azure notes:
 
-- `AZURE_FOUNDRY_CHAT_DEPLOYMENT` is the deployment's name, not the model's. The credential is the resource's API key; a Microsoft Entra ID access token works too (both are sent as a bearer credential).
+- `AZURE_FOUNDRY_CHAT_DEPLOYMENT` is the deployment's name, not the model's. The credential is the resource's API key. When the assistant runs on Azure, `TA_AZURE_AUTH=managed_identity` replaces the key with the platform's identity (short-lived Entra ID tokens, renewed automatically); the hosted demo runs that way.
 - `gpt-6-luna` was chosen because it is the cheapest chat model in the Azure catalogue at the time of writing: $0.10 per million input tokens and $0.50 per million output tokens (Global Standard, public Azure retail price list, 2026-11-28). The next tier up, `gpt-6.1-terra`, costs ten times as much.
 - On this endpoint, Chat Completions rejects function tools while reasoning is enabled for that model, so requests set `reasoning_effort` to `none` (`TA_AZURE_REASONING_EFFORT`). Using the Responses API to keep reasoning on is a possible improvement, not implemented.
 - A typical question takes three model turns and about 6,500 input tokens (tool definitions, the trip, search results) and 300 output tokens: under $0.001 with `gpt-6-luna`. Each answer's `done` event reports the tokens actually used.
@@ -132,18 +133,19 @@ Nothing here requires a particular cloud. The Compose file is the deployable des
 | Secrets | `.env` | The platform's secret store. Only `core` receives the signing secret and the provider token; only `assistant` receives the model key. |
 | Provider | The mock | The real provider: change `TP_PROVIDER_BASE_URL` and `TP_PROVIDER_TOKEN`. |
 
-### The same proposal on Azure
+### On Azure: what is deployed and what remains a proposal
 
-| Piece | Azure service | Notes |
+A hosted demo of this repository runs on Azure Container Apps for the review. Its address is sent with the submission instead of being written here, because the demo is temporary. The template and script that create it are in [`deploy/azure/`](deploy/azure/README.md), with the decisions behind them.
+
+| Piece | Deployed for the demo | Still a proposal for production |
 | --- | --- | --- |
-| `core-api`, `core-worker`, `assistant`, `web` | Azure Container Apps, images in Azure Container Registry | `core-api` and `web` with HTTP ingress; `core-worker` without ingress, scaled on a schedule or by queue depth (a query on due rows); `migrate` as a Container Apps job run on each release. |
-| PostgreSQL | Azure Database for PostgreSQL, Flexible Server, zone-redundant | `LISTEN` and migrations connect directly; a pooler (PgBouncer is built in) for request traffic. |
-| Documents | Azure Blob Storage | Needs a blob implementation of the storage class (not written). A blob upload is atomic per blob, which preserves the "never ready before it exists" rule. |
-| Model | Azure AI Foundry deployment | Already supported. In Azure the assistant should authenticate with a managed identity (Entra ID) instead of a key; the client accepts a bearer token, but token refresh is not implemented. |
-| Secrets | Azure Key Vault, referenced from Container Apps | The signing secret and provider token only for `core`; the model credential only for `assistant`. |
-| Logs and health | Log Analytics / Application Insights | Logs are already JSON with a correlation id; `/readyz` and `/healthz` map to readiness and liveness probes. |
-
-None of this was deployed; it is a proposal.
+| `web`, `core-api`, `core-worker`, `assistant`, `provider-mock` | Azure Container Apps, one replica each. Only `web` is public. Images in Azure Container Registry, pulled with a managed identity. `migrate` is a Container Apps job that runs before the applications on each release. | More replicas of `core-api` and `core-worker`, the worker scaled by queue depth (a query on due rows). |
+| PostgreSQL | Azure Database for PostgreSQL, Flexible Server, burstable tier. TLS and a generated password; reachable from Azure addresses. | Zone-redundant, on a private network, signed in with a managed identity. The built-in pooler for request traffic; `LISTEN` and migrations connect directly. |
+| Documents | An Azure Files share mounted by API and worker. The write protocol (temporary file, sync, rename, then "ready") runs unchanged. | Azure Blob Storage with a managed identity, which needs a second implementation of the storage class (not written). |
+| Model | A deployment in Azure AI Foundry. The assistant signs in with its managed identity; no model key exists in the deployment. | The same. |
+| Secrets | Container Apps secrets; each application receives only its own, and the assistant none. | Azure Key Vault references, for rotation and audit. |
+| Logs and health | Log Analytics (the applications already log JSON with a correlation id). `/healthz` and `/readyz` are the liveness and readiness probes. | Traces and metrics through OpenTelemetry to Application Insights (not implemented). |
+| Delivery | A script run from a workstation: build, migrate, update. | The same three steps in a pipeline, on merge. |
 
 Readiness and shutdown: `/readyz` reports ready only when the database is reachable, the schema is at the revision the build expects and the change listener is connected, so traffic is not routed to an instance on an old schema. On `SIGTERM` the API stops accepting requests and the worker finishes the step in progress within a grace period; anything cut off is recovered through its lease.
 

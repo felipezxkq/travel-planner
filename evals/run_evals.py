@@ -797,7 +797,12 @@ async def eval_live(stack: Stack, runs: int, pause: float = 0.0, price_as: str |
 
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=["deterministic", "resilience", "live", "all"], default="deterministic")
+    parser.add_argument(
+        "--suite",
+        choices=["deterministic", "hosted", "resilience", "live", "all"],
+        default="deterministic",
+        help="'hosted' is the part of 'deterministic' that needs only the public entry point (no direct MCP access)",
+    )
     parser.add_argument(
         "--api-url", default="http://localhost:8001", help="core service (API and MCP), published on localhost"
     )
@@ -818,6 +823,9 @@ async def main() -> int:
         if args.suite in ("deterministic", "all"):
             await eval_retrieval(stack)
             await eval_assistant_plumbing(stack)
+            await eval_workflow(stack)
+        if args.suite == "hosted":
+            await eval_retrieval(stack)
             await eval_workflow(stack)
         if args.suite in ("resilience", "all"):
             await eval_resilience(stack)

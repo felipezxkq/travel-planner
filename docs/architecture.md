@@ -176,7 +176,7 @@ Provider calls made on behalf of the assistant use a separate concurrency lane, 
 
 - **Model-backed evidence is small and from one model.** The assistant was evaluated live with a `gpt-6-luna` deployment on Azure AI Foundry: 8 scenarios, 3 runs each, all passing. That shows the behavior on those scenarios with that model; it is not a guarantee, and wording is judged by regular expressions. The Anthropic provider is implemented and unit-tested but was never run against the real API.
 - With the Azure deployment used, function tools require reasoning to be switched off on Chat Completions. Moving to the Responses API would allow reasoning with tools; not implemented.
-- The assistant accepts an Entra ID token as its Azure credential but does not refresh it; long-running deployments should use the API key or add managed-identity refresh.
+- On Azure the assistant signs in to the model with a managed identity, which renews its own tokens. That path is exercised only by the hosted demo and by a unit test with a stand-in credential; locally the assistant uses an API key.
 - Test identities only; no passwords. The session cookie is `SameSite=Strict`; there is no CSRF token.
 - The search cache is per process. Replicas may show different estimates for up to its lifetime.
 - Outbound rate limiting is per process (concurrency lanes plus honoring `Retry-After`), not a shared budget.

@@ -593,6 +593,26 @@ async def test_azure_managed_identity_sends_a_fresh_token_on_every_request() -> 
     assert credential.closed
 
 
+async def test_azure_managed_identity_builds_the_real_credential() -> None:
+    """The stand-in credential above cannot notice a missing dependency of the real one.
+
+    Found in the hosted demo: the identity library's async client needs an HTTP transport package
+    that it does not install by itself, and the first chat request failed. Building the real
+    credential needs no network, so this fails on any machine if that package is missing.
+    """
+    from travel_assistant.azure_model import AzureOpenAIModel
+
+    settings = Settings.model_validate(
+        {
+            "provider": "azure_openai",
+            "azure_auth": "managed_identity",
+            "AZURE_FOUNDRY_ENDPOINT": "https://e.openai.azure.com",
+        }
+    )
+    model = AzureOpenAIModel(settings)
+    await model.aclose()
+
+
 async def test_azure_managed_identity_failure_is_a_model_error() -> None:
     from travel_assistant.azure_model import AzureOpenAIModel
 
