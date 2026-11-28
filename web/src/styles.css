@@ -1,0 +1,731 @@
+/* Plain CSS for the whole application. Readable first; visual polish is not the goal.
+   Status is always carried by text or a symbol as well as colour. */
+
+:root {
+  --text: #1c2430;
+  --muted: #55606e;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --border: #c9d0d9;
+  --accent: #1f5fbf;
+  --accent-text: #ffffff;
+  --ok: #17663a;
+  --ok-bg: #e7f5ec;
+  --warn: #7a4b00;
+  --warn-bg: #fff4d6;
+  --error: #9b1c1c;
+  --error-bg: #fdecec;
+  --info: #1d4e89;
+  --info-bg: #e8f1fb;
+  --unknown: #5b2a86;
+  --unknown-bg: #f1e8fa;
+  --radius: 6px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.5rem;
+}
+
+h2.inline {
+  display: inline;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+p {
+  margin: 0.4rem 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* Visible focus for every interactive element and for sections focused by the section links. */
+:focus-visible {
+  outline: 3px solid #f2a100;
+  outline-offset: 2px;
+}
+
+section[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.code,
+.request-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.request-id {
+  color: var(--muted);
+}
+
+.pre-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Layout */
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.topbar-user {
+  margin-left: auto;
+}
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.page-narrow {
+  max-width: 640px;
+}
+
+.panel,
+.trip-header {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 1rem 0;
+}
+
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.row-spread {
+  justify-content: space-between;
+}
+
+.row-end {
+  align-items: flex-end;
+}
+
+.plain-list {
+  list-style: none;
+  padding: 0;
+}
+
+.plain-list li {
+  margin: 0.5rem 0;
+}
+
+/* Buttons and form controls */
+
+button,
+.button {
+  font: inherit;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #8793a3;
+  border-radius: var(--radius);
+  background: #eef1f5;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button:hover:not(:disabled),
+.button:hover {
+  background: #e1e6ed;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+button.primary:hover:not(:disabled) {
+  background: #184c99;
+}
+
+button.danger {
+  color: var(--error);
+  border-color: var(--error);
+  background: var(--surface);
+}
+
+button.quiet {
+  background: transparent;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #8793a3;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  max-width: 100%;
+}
+
+textarea {
+  width: 100%;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.field label,
+.chat-form label {
+  font-weight: 600;
+}
+
+.field-invalid input,
+.field-invalid select,
+input[aria-invalid="true"] {
+  border-color: var(--error);
+  border-width: 2px;
+}
+
+.field-problem {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.field-problem::before {
+  content: "Fix: ";
+}
+
+.money-input {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.money-input input {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Notices and status lines */
+
+.notice {
+  border: 1px solid var(--border);
+  border-left-width: 6px;
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  margin: 0.75rem 0;
+  background: var(--surface);
+}
+
+.notice-title {
+  font-weight: 700;
+}
+
+.notice ul {
+  margin: 0.3rem 0;
+  padding-left: 1.25rem;
+}
+
+.notice-error,
+.tone-error {
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+.notice-conflict {
+  border-color: var(--warn);
+  border-style: solid;
+  border-width: 2px 2px 2px 6px;
+  background: var(--warn-bg);
+}
+
+.notice-warning,
+.tone-warning {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.notice-info,
+.tone-neutral {
+  border-color: var(--info);
+  background: var(--info-bg);
+}
+
+.tone-ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.status {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.status-saved {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.status-working {
+  border-style: dashed;
+}
+
+.freshness {
+  font-weight: 600;
+}
+
+.live {
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.live-live {
+  color: var(--ok);
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.live-connecting,
+.live-reconnecting {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+/* Facts, cards, tables */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.4rem 1.25rem;
+  margin: 0.5rem 0;
+}
+
+.facts-stacked {
+  grid-template-columns: 1fr;
+}
+
+.facts dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.cards {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-left-width: 6px;
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  background: var(--surface);
+}
+
+.price {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tag-estimate {
+  border-style: dashed;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.tag-pending {
+  border-color: var(--info);
+  color: var(--info);
+  background: var(--info-bg);
+}
+
+.tag-confirmed {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.tag-expired {
+  border-color: var(--error);
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+}
+
+caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.25rem 0;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+thead th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.totals {
+  max-width: 520px;
+  margin: 0.75rem 0 0 auto;
+}
+
+.totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.2rem 0;
+}
+
+.totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.totals-total {
+  border-top: 2px solid var(--text);
+  font-weight: 700;
+}
+
+.totals-over {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.totals-within {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+/* Findings */
+
+.findings {
+  border-left: 6px solid var(--border);
+  padding-left: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.findings-problem {
+  border-color: var(--error);
+}
+
+.findings-warning {
+  border-color: var(--warn);
+}
+
+.findings-info {
+  border-color: var(--info);
+}
+
+.findings ul {
+  margin: 0.3rem 0;
+  padding-left: 1.25rem;
+}
+
+/* Booking outcomes: four distinct labels, symbols, borders and colours. */
+
+.outcome {
+  margin: 0;
+  font-weight: 700;
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  white-space: nowrap;
+}
+
+.booking-pending {
+  border-left-color: var(--info);
+  border-left-style: dashed;
+}
+
+.outcome-pending {
+  color: var(--info);
+  border-color: var(--info);
+  border-style: dashed;
+  background: var(--info-bg);
+}
+
+.booking-confirmed {
+  border-left-color: var(--ok);
+}
+
+.outcome-confirmed {
+  color: var(--ok);
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.booking-failed {
+  border-left-color: var(--error);
+}
+
+.outcome-failed {
+  color: var(--error);
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+.booking-unknown {
+  border-left-color: var(--unknown);
+  border-left-style: double;
+}
+
+.outcome-unknown {
+  color: var(--unknown);
+  border-color: var(--unknown);
+  border-style: double;
+  border-width: 4px;
+  background: var(--unknown-bg);
+}
+
+/* Documents */
+
+.document-ready {
+  border-left-color: var(--ok);
+}
+
+.document-failed,
+.document-missing {
+  border-left-color: var(--error);
+}
+
+.document-queued,
+.document-running {
+  border-left-color: var(--info);
+  border-left-style: dashed;
+}
+
+.doc-status-ready {
+  color: var(--ok);
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.doc-status-failed,
+.doc-status-missing {
+  color: var(--error);
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+.doc-status-queued,
+.doc-status-running {
+  color: var(--info);
+  border-color: var(--info);
+  border-style: dashed;
+  background: var(--info-bg);
+}
+
+/* Dialog */
+
+.dialog {
+  width: min(640px, calc(100vw - 2rem));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgba(20, 28, 40, 0.55);
+}
+
+/* Assistant */
+
+.chat {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+  max-height: 480px;
+  overflow-y: auto;
+  background: var(--bg);
+}
+
+.chat-turn {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.chat-user {
+  margin-left: 15%;
+  background: var(--info-bg);
+}
+
+.chat-assistant {
+  margin-right: 10%;
+}
+
+.chat-who {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 0;
+}
+
+.tool-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.tool-error {
+  color: var(--error);
+  font-weight: 600;
+}
+
+details > summary {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .chat-user,
+  .chat-assistant {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .totals {
+    margin-left: 0;
+  }
+}

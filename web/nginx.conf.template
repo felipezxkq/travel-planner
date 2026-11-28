@@ -1,0 +1,112 @@
+# Reverse proxy and static server for the SPA. One origin for everything the browser talks to:
+#
+#   /            the built single-page application (index.html fallback for client routes)
+#   /api/        core service (REST + server-sent change hints)
+#   /assistant/  assistant service (status + streamed chat)
+#
+# The core service's MCP endpoint (/mcp) is deliberately NOT proxied: only the assistant
+# service reaches it, inside the private network.
+#
+#   /mock-control/  the provider mock's control API (fault injection), for a hosted demo only.
+#                   Answers 404 unless MOCK_CONTROL_KEY is set and the request carries it.
+#
+# This file is a template. The image's entrypoint renders it to /etc/nginx/conf.d/default.conf,
+# replacing only the ${UPPER_CASE} names (environment variables that are set, see the Dockerfile);
+# nginx's own $variables are left untouched.
+#
+# ${UPSTREAM_HOST_HEADER} is the Host header sent to the backends: the browser's ($http_host) by
+# default, or the backend's own name ($proxy_host) on platforms whose internal ingress routes by
+# host name, such as Azure Container Apps.
+#
+# nginx resolves the upstream host names once, at start. After recreating a backend container
+# (new address), restart this one.
+
+server {
+    listen 8080;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Responses include event streams, which must not be buffered for compression.
+    gzip off;
+
+    add_header X-Content-Type-Options nosniff always;
+
+    # Liveness of this container only (it says nothing about the backends).
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    # Not exposed to browsers.
+    location /mcp {
+        return 404;
+    }
+
+    location /api/ {
+        proxy_pass ${CORE_API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host ${UPSTREAM_HOST_HEADER};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        # Server-sent events: pass bytes through as they arrive and keep idle streams open.
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        gzip off;
+    }
+
+    location /assistant/ {
+        proxy_pass ${ASSISTANT_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host ${UPSTREAM_HOST_HEADER};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        gzip off;
+    }
+
+    # Fault injection for a hosted demo, where the mock's control port is not reachable from
+    # outside. Disabled by default: an empty key can never match, because the header must be at
+    # least 16 characters long. The key only guards a test double; it protects no user data.
+    location /mock-control/ {
+        if ($http_x_mock_control_key !~ "^.{16,}$") {
+            return 404;
+        }
+        if ($http_x_mock_control_key != "${MOCK_CONTROL_KEY}") {
+            return 404;
+        }
+        proxy_pass ${MOCK_CONTROL_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Mock-Control-Key "";
+    }
+
+    # The entry page must always be revalidated, so a new deployment is picked up; the
+    # fingerprinted files under /assets/ can be cached by the browser's normal rules.
+    location = /index.html {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    # Client-side routes fall back to the application shell.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
