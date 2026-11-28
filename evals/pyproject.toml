@@ -1,0 +1,16 @@
+[project]
+name = "travel-evals"
+version = "0.1.0"
+description = "Reproducible evaluations of search and assistant behavior against the running stack"
+requires-python = ">=3.13"
+dependencies = ["httpx>=0.27", "travel-assistant"]
+
+[tool.uv.sources]
+travel-assistant = { path = "../services/assistant", editable = true }
+
+[dependency-groups]
+dev = ["ruff>=0.8"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py313"

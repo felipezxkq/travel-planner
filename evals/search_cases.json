@@ -1,0 +1,97 @@
+{
+  "_comment": "Golden retrieval cases over the provider mock fixtures (services/provider-mock/src/provider_mock/fixtures.json). The trip is Lisbon, 2030-06-10 to 2030-06-13, 2 travelers. Expected ids are the complete, ordered result under the documented relevance rule: filters first, then available before unavailable, then cheapest, then earliest start, then id.",
+  "cases": [
+    {
+      "name": "stays for the trip party, cheapest first, unavailable last",
+      "query": {"category": "accommodation", "destination": "Lisbon"},
+      "status": "complete",
+      "expected": ["offer-hotel-006", "offer-hotel-001", "offer-hotel-004", "offer-hotel-007"]
+    },
+    {
+      "name": "destination matching is case-insensitive",
+      "query": {"category": "accommodation", "destination": "lISBON"},
+      "status": "complete",
+      "expected": ["offer-hotel-006", "offer-hotel-001", "offer-hotel-004", "offer-hotel-007"]
+    },
+    {
+      "name": "activities for two, including a free one",
+      "query": {"category": "activity", "destination": "Lisbon"},
+      "status": "complete",
+      "expected": ["offer-activity-008", "offer-activity-007", "offer-activity-001", "offer-activity-003", "offer-activity-002"]
+    },
+    {
+      "name": "price ceiling keeps only what fits",
+      "query": {"category": "activity", "destination": "Lisbon", "max_price": "130.00"},
+      "status": "complete",
+      "expected": ["offer-activity-008", "offer-activity-007", "offer-activity-001"]
+    },
+    {
+      "name": "price ceiling is inclusive",
+      "query": {"category": "activity", "destination": "Lisbon", "max_price": "120.00"},
+      "status": "complete",
+      "expected": ["offer-activity-008", "offer-activity-007", "offer-activity-001"]
+    },
+    {
+      "name": "party size changes the result set",
+      "query": {"category": "activity", "destination": "Lisbon", "travelers": 4},
+      "status": "complete",
+      "expected": ["offer-activity-005", "offer-activity-006"]
+    },
+    {
+      "name": "single day window",
+      "query": {"category": "activity", "destination": "Lisbon", "starts_on": "2030-06-11", "ends_on": "2030-06-11"},
+      "status": "complete",
+      "expected": ["offer-activity-001", "offer-activity-003", "offer-activity-002"]
+    },
+    {
+      "name": "transport needs the origin and matches it",
+      "query": {"category": "transport", "destination": "Lisbon", "origin": "London"},
+      "status": "complete",
+      "expected": ["offer-transport-011", "offer-transport-001", "offer-transport-004"]
+    },
+    {
+      "name": "another destination",
+      "query": {"category": "accommodation", "destination": "Porto"},
+      "status": "complete",
+      "expected": ["offer-hotel-008", "offer-hotel-009"]
+    },
+    {
+      "name": "one supplier only",
+      "query": {"category": "accommodation", "destination": "Lisbon", "provider_id": "supplier-b"},
+      "status": "complete",
+      "expected": ["offer-hotel-006", "offer-hotel-004"]
+    },
+    {
+      "name": "nothing on the last day",
+      "query": {"category": "activity", "destination": "Lisbon", "starts_on": "2030-06-13", "ends_on": "2030-06-13"},
+      "status": "empty",
+      "expected": []
+    },
+    {
+      "name": "nothing under an impossible price",
+      "query": {"category": "accommodation", "destination": "Lisbon", "max_price": "50.00"},
+      "status": "empty",
+      "expected": []
+    },
+    {
+      "name": "unknown place",
+      "query": {"category": "activity", "destination": "Atlantis"},
+      "status": "empty",
+      "expected": []
+    },
+    {
+      "name": "one supplier down gives partial results from the others",
+      "suppliers_down": ["supplier-c"],
+      "query": {"category": "activity", "destination": "Lisbon"},
+      "status": "partial",
+      "expected": ["offer-activity-007", "offer-activity-002"]
+    },
+    {
+      "name": "every supplier down is a failed search, not an empty one",
+      "suppliers_down": ["supplier-a", "supplier-c"],
+      "query": {"category": "activity", "destination": "Lisbon"},
+      "status": "failed",
+      "expected": []
+    }
+  ]
+}
