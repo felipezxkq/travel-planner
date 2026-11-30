@@ -87,6 +87,35 @@ async def test_rate_limited_and_slow_providers_give_an_answer_not_a_hang(login: 
     assert (datetime.now(UTC) - started).total_seconds() < 3.5
 
 
+async def test_one_stalled_supplier_does_not_hide_the_others(login: Login, provider: MockProvider) -> None:
+    """US-03: "Successful results remain useful when another supplier fails", when failing means stalling.
+
+    The provider answers for all suppliers in one response, so a stalled supplier holds that
+    response past the deadline. The suppliers seen before are then asked one by one.
+    """
+    trip, c = await shared_trip(login)
+    first = await search(c["bob"], trip["id"], **ACTIVITIES)
+    assert first["status"] == "complete"
+    assert {o["provider_id"] for o in first["offers"]} == {"supplier-a", "supplier-c"}
+
+    provider.supplier("supplier-c", "timeout", latency_ms=8000)  # far longer than the 2 s test deadline
+    started = datetime.now(UTC)
+    stalled = await search(c["bob"], trip["id"], **ACTIVITIES)
+    elapsed = (datetime.now(UTC) - started).total_seconds()
+
+    assert stalled["status"] == "partial"
+    assert stalled["offers"] and {o["provider_id"] for o in stalled["offers"]} == {"supplier-a"}
+    assert [(w["provider_id"], w["code"]) for w in stalled["warnings"]] == [("supplier-c", "PROVIDER_TIMEOUT")]
+    assert "supplier-c" in stalled["message"] and "missing" in stalled["message"]
+    assert stalled["from_cache"] is False
+    assert elapsed < 5.5  # one deadline for the combined search, one for the suppliers asked separately
+
+    # A partial answer is never reused: once the supplier recovers, the next search is complete again.
+    provider.supplier("supplier-c", "ok")
+    recovered = await search(c["bob"], trip["id"], **ACTIVITIES)
+    assert recovered["status"] == "complete"
+
+
 async def test_search_results_are_reused_briefly_and_say_so(rt: Runtime, login: Login, provider: MockProvider) -> None:
     """Guide: "sensible reuse of results without presenting stale data as confirmed"."""
     rt.settings.search_cache_ttl_s = 60

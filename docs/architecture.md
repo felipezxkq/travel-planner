@@ -55,6 +55,8 @@ All amounts are USD. Inside the system money is **integer cents**; at every edge
 
 The backend calls the provider and maps the outcome to four states: `complete`, `partial` (some suppliers failed; their warnings are shown), `empty`, `failed`. Every call has per-phase timeouts and an overall deadline, so a slow provider yields an answer, not a hang.
 
+The provider answers one search for all its suppliers, so a single stalled supplier can hold the whole response past the deadline. When that happens the suppliers seen in earlier answers are asked one by one, in parallel, for a few seconds: those that answer are shown and the others are named. That answer is always reported as `partial` and never cached, because the contract has no operation that lists suppliers, so one never seen before could be missing. If no supplier is known yet, the search fails clearly. Worst case with the default settings: about ten seconds.
+
 Relevance is deterministic and documented: filters first (`max_price`, words), then available before unavailable, then cheapest, then earliest start, then offer id. No vector search: the guide says sophisticated techniques earn nothing, and the fixtures are structured.
 
 Reuse: complete results are cached in memory for at most 60 s, and never beyond the earliest `validUntil` they contain. Partial and failed results are never cached. Every response says whether it was reused and how old it is, and a caller can ask for a fresh search. The cache is never the source of an itinerary price or a booking: adding an option and reviewing it both re-read the provider.

@@ -91,7 +91,7 @@ How to read the evidence columns:
 | --- | --- | --- |
 | Uses the provider contract; shows price, currency, schedule, availability, restrictions | Adapter over HTTP with strict contract validation | `test_search_itinerary.py::test_complete_search_shows_terms_and_freshness`; `test_provider_contract.py::test_real_provider_responses_validate_against_the_contract` |
 | Complete, partial, empty and failed are distinguishable | Four explicit states | `test_search_itinerary.py::test_partial_empty_and_failed_searches_are_distinguishable` |
-| Successful results stay useful when a supplier fails | Partial results with per-supplier warnings | same test |
+| Successful results stay useful when a supplier fails | Partial results with per-supplier warnings; when one supplier stalls the whole provider response, the known suppliers are asked separately | same test; `::test_one_stalled_supplier_does_not_hide_the_others` |
 | Estimates are not presented as bookings | `price_kind: estimate` and wording on every offer | `::test_complete_search_shows_terms_and_freshness` |
 | Freshness is clear | `searched_at`, `from_cache`, `age_seconds`, `valid_until` | `::test_search_results_are_reused_briefly_and_say_so` |
 | (Relevant, reproducible results) | Deterministic ranking | `test_search_relevance.py` (15 golden cases); `evals` deterministic: retrieval |

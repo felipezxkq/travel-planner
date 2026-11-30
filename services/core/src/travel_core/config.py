@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Search reuse
     search_cache_ttl_s: int = 60
     search_cache_max_entries: int = 256
+    # After a combined search times out, how long each known supplier gets to answer on its own.
+    search_fallback_wait_s: float = 4.0
 
     # Worker
     worker_poll_interval_s: float = 0.5

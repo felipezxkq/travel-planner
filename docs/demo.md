@@ -99,6 +99,14 @@ mock /control/suppliers/supplier-c -X PUT -H 'content-type: application/json' -d
 
 Search activities from `supplier-c` only: "rate limiting … try again in 7 s".
 
+A supplier that stalls instead of failing:
+
+```bash
+mock /control/suppliers/supplier-c -X PUT -H 'content-type: application/json' -d '{"mode":"timeout","latency_ms":20000}'
+```
+
+Search activities once before running the command (so the application has seen both suppliers), then again with "fresh results" ticked: after about ten seconds, **partial results** from `supplier-a`, with `supplier-c` named as not having answered in time. Restore with `{"mode":"ok"}`.
+
 ## 7. Two editors at once (US-06)
 
 Open the trip as Alice in one window and Bob in another. In both, start editing the budget. Save Alice's first, then Bob's: Bob sees "Your change was not saved", who changed what, and a button to load the latest version. Alice's value is intact. Now have each add a different option at the same time: both succeed.

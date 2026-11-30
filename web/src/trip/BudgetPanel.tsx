@@ -15,33 +15,35 @@ export function BudgetPanel({ trip }: { trip: TripView }) {
       {costs.lines.length === 0 ? (
         <p>No costs yet: the itinerary is empty.</p>
       ) : (
-        <table>
-          <caption className="visually-hidden">Itemized costs</caption>
-          <thead>
-            <tr>
-              <th scope="col">Option</th>
-              <th scope="col">Category</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Note</th>
-              <th scope="col" className="num">
-                Amount (USD)
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {costs.lines.map((line) => (
-              <tr key={line.item_id}>
-                <th scope="row">{line.title}</th>
-                <td>{CATEGORY_LABEL[line.category]}</td>
-                <td>
-                  <span className={`tag tag-${line.kind}`}>{COST_KIND_LABEL[line.kind]}</span>
-                </td>
-                <td>{line.note}</td>
-                <td className="num">{formatUsd(line.amount)}</td>
+        <div className="table-scroll">
+          <table className="wide">
+            <caption className="visually-hidden">Itemized costs</caption>
+            <thead>
+              <tr>
+                <th scope="col">Option</th>
+                <th scope="col">Category</th>
+                <th scope="col">Kind</th>
+                <th scope="col">Note</th>
+                <th scope="col" className="num">
+                  Amount (USD)
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {costs.lines.map((line) => (
+                <tr key={line.item_id}>
+                  <th scope="row">{line.title}</th>
+                  <td>{CATEGORY_LABEL[line.category]}</td>
+                  <td>
+                    <span className={`tag tag-${line.kind}`}>{COST_KIND_LABEL[line.kind]}</span>
+                  </td>
+                  <td>{line.note}</td>
+                  <td className="num">{formatUsd(line.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <dl className="totals">
         <div>

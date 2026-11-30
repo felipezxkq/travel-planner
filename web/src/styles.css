@@ -72,6 +72,13 @@ h1 {
   margin: 0;
 }
 
+/* User-typed titles may contain one very long word (a URL): break it instead of overflowing. */
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+
 h2 {
   font-size: 1.6rem;
   margin: 0 0 0.6rem;
@@ -1160,6 +1167,11 @@ thead th {
 
 .table-scroll {
   overflow-x: auto;
+}
+
+/* A table with many columns keeps a readable width and scrolls inside its panel on a phone. */
+.table-scroll > table.wide {
+  min-width: 34rem;
 }
 
 /* In a table, identifiers wrap only when they must: "anywhere" would let the column shrink to one letter. */

@@ -10,11 +10,20 @@ always re-reads current terms from the provider, and the provider validates them
 
 The cache is per process. With several replicas they may show slightly different estimates for up
 to the TTL, which is acceptable for estimates and is documented as a limit.
+
+One stalled supplier. The provider answers a search for all of its suppliers in one response, so
+a supplier that stalls can hold that whole response past our deadline. When that happens the
+suppliers seen in earlier answers are asked one by one, in parallel, for a short time: those
+that answer are shown, the rest are named as not having answered, and the result is always
+reported as partial (the contract has no way to list suppliers, so one we have never seen could
+be missing). With no supplier known yet, the search fails as before.
 """
 
+import asyncio
+import logging
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from sqlalchemy import select
@@ -24,9 +33,18 @@ from travel_core.authz import Action, authorize
 from travel_core.clock import utcnow
 from travel_core.models import BookingIntent, ItineraryItem, Trip
 from travel_core.provider.client import Lane
-from travel_core.provider.types import Offer, ProviderRefused, ProviderUnreachable, SearchQuery, SearchResult
+from travel_core.provider.types import (
+    Offer,
+    ProviderRefused,
+    ProviderUnreachable,
+    SearchQuery,
+    SearchResult,
+    SupplierWarning,
+)
 from travel_core.runtime import Runtime
 from travel_core.schemas import OfferOut, SearchIn, SearchOut, SupplierWarningOut
+
+log = logging.getLogger("travel_core.search")
 
 
 @dataclass
@@ -76,6 +94,63 @@ def get_cache(rt: Runtime) -> SearchCache:
         cache = SearchCache(rt.settings.search_cache_ttl_s, rt.settings.search_cache_max_entries)
         rt.extras["search_cache"] = cache
     return cache
+
+
+def known_suppliers(rt: Runtime) -> set[str]:
+    """Supplier ids seen in provider answers so far (per process). The contract offers no way to list them."""
+    known = rt.extras.get("known_suppliers")
+    if known is None:
+        known = set()
+        rt.extras["known_suppliers"] = known
+    return known
+
+
+async def search_each_supplier(rt: Runtime, query: SearchQuery, lane: Lane) -> SearchResult | None:
+    """Ask each known supplier separately after the combined search gave no answer in time.
+
+    Returns None when no supplier is known or none answered. The result is always partial: a
+    supplier never seen before cannot be asked, so completeness cannot be claimed.
+    """
+    suppliers = sorted(known_suppliers(rt))
+    if not suppliers:
+        return None
+    tasks = {
+        asyncio.create_task(rt.provider.search_offers(replace(query, provider_id=supplier), lane=lane)): supplier
+        for supplier in suppliers
+    }
+    wait_s = min(rt.settings.search_fallback_wait_s, rt.settings.provider_deadline_s)
+    _, pending = await asyncio.wait(tasks, timeout=wait_s)
+    for task in pending:
+        task.cancel()
+    await asyncio.gather(*pending, return_exceptions=True)
+
+    offers: list[Offer] = []
+    warnings: dict[str, SupplierWarning] = {}
+    searched_at: datetime | None = None
+    answered = 0
+    for task, supplier in tasks.items():
+        if task in pending:
+            warnings[supplier] = SupplierWarning(supplier, "PROVIDER_TIMEOUT", f"{supplier} did not answer in time.")
+            continue
+        error = task.exception()
+        if error is None:
+            result = task.result()
+            answered += 1
+            offers.extend(result.offers)
+            for warning in result.warnings:
+                warnings.setdefault(warning.provider_id, warning)
+            searched_at = result.searched_at if searched_at is None else max(searched_at, result.searched_at)
+        elif isinstance(error, ProviderRefused):
+            if error.refused.http_status == 400:
+                continue  # the provider no longer accepts this supplier id for this search
+            warnings[supplier] = SupplierWarning(supplier, error.refused.code, error.refused.message)
+        elif isinstance(error, ProviderUnreachable):
+            warnings[supplier] = SupplierWarning(supplier, "PROVIDER_TIMEOUT", f"{supplier} did not answer in time.")
+        else:
+            raise error
+    if answered == 0 or searched_at is None:
+        return None
+    return SearchResult(offers=tuple(offers), partial=True, warnings=tuple(warnings.values()), searched_at=searched_at)
 
 
 def normalize_query(data: SearchIn, trip: Trip) -> SearchQuery:
@@ -178,7 +253,17 @@ async def search(
                 return _failed("The provider is rate limiting searches." + wait, refused.code, refused.retry_after_s)
             return _failed("Search failed: no supplier could answer. Nothing is shown; try again.", refused.code)
         except ProviderUnreachable as exc:
-            return _failed(f"Search failed: {exc.reason}. Nothing is shown; try again.", "PROVIDER_TIMEOUT")
+            log.warning("provider search gave no usable answer: %s", exc.reason)
+            fallback = await search_each_supplier(rt, query, lane) if query.provider_id is None else None
+            if fallback is None:
+                return _failed(
+                    "Search failed: the provider did not answer in time. Nothing is shown; try again.",
+                    "PROVIDER_TIMEOUT",
+                )
+            result = fallback
+        known = known_suppliers(rt)
+        known.update(offer.provider_id for offer in result.offers)
+        known.update(warning.provider_id for warning in result.warnings)
         cache.put(query, result)
 
     now = utcnow()

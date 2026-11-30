@@ -89,7 +89,7 @@ runs linting, type checks and every test suite. Individual targets: `make lint`,
 
 | Suite | What it is | Dependencies |
 | --- | --- | --- |
-| `services/core` (155 tests) | API, permissions, concurrency, booking protocol, documents, SSE, MCP, money, itinerary rules | A real PostgreSQL (started by `make test-db`) and the real provider mock as a subprocess over HTTP. No fakes. |
+| `services/core` (156 tests) | API, permissions, concurrency, booking protocol, documents, SSE, MCP, money, itinerary rules | A real PostgreSQL (started by `make test-db`) and the real provider mock as a subprocess over HTTP. No fakes. |
 | `services/provider-mock` (226 tests) | Contract semantics with the contract sentence quoted in each test, 24-way concurrency, persistence across restart, Schemathesis against the unmodified contract | None |
 | `services/assistant` (19 tests) | The agent loop with a scripted model against a real in-process MCP server; request shape, stream assembly and error mapping of both model clients | None; no model access |
 | `web` | Type check against generated API types, unit tests, production build | None |

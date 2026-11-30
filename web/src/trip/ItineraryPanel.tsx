@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { Item, Quote, TripView } from "../api/client";
 import { ActionStatus } from "../components/ActionStatus";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formatUsd } from "../lib/money";
 import { dayParts, formatInstant, formatLocalOffset } from "../lib/time";
 import { BookingDialog } from "./BookingDialog";
@@ -19,8 +20,10 @@ export function describeQuoteChanges(quote: Quote): string {
 export function ItineraryPanel({ trip, canEdit }: { trip: TripView; canEdit: boolean }) {
   const action = useTripAction(trip.id);
   const [bookingItemId, setBookingItemId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const items = [...trip.items].sort((a, b) => a.position - b.position);
   const bookingItem = items.find((item) => item.id === bookingItemId) ?? null;
+  const removingItem = items.find((item) => item.id === removingId) ?? null;
   const path = { trip_id: trip.id };
 
   function move(index: number, delta: -1 | 1): void {
@@ -48,9 +51,7 @@ export function ItineraryPanel({ trip, canEdit }: { trip: TripView; canEdit: boo
   }
 
   function remove(item: Item): void {
-    if (!window.confirm(`Remove “${item.title}” from the itinerary?`)) {
-      return;
-    }
+    setRemovingId(null);
     void action.run(
       `Removing “${item.title}”`,
       () =>
@@ -193,15 +194,21 @@ export function ItineraryPanel({ trip, canEdit }: { trip: TripView; canEdit: boo
                           </button>
                         </>
                       )}
-                      <button
-                        type="button"
-                        className="danger"
-                        onClick={() => remove(item)}
-                        disabled={action.busy}
-                        aria-label={`Remove “${item.title}”`}
-                      >
-                        Remove
-                      </button>
+                      {bookable ? (
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => setRemovingId(item.id)}
+                          disabled={action.busy}
+                          aria-label={`Remove “${item.title}”`}
+                        >
+                          Remove
+                        </button>
+                      ) : (
+                        // The server refuses to remove an option with a live or confirmed booking (cancellation
+                        // is out of scope), so the control is not offered at all.
+                        <small className="muted">Has a booking, so it cannot be removed.</small>
+                      )}
                     </div>
                   )}
                 </div>
@@ -209,6 +216,19 @@ export function ItineraryPanel({ trip, canEdit }: { trip: TripView; canEdit: boo
             );
           })}
         </ol>
+      )}
+      {removingItem && canEdit && (
+        <ConfirmDialog
+          title={`Remove “${removingItem.title}”?`}
+          confirmLabel="Remove from the itinerary"
+          onConfirm={() => remove(removingItem)}
+          onCancel={() => setRemovingId(null)}
+        >
+          <p>
+            It leaves the itinerary and its estimate ({formatUsd(removingItem.price)}) leaves the budget. You can add it
+            again from Search.
+          </p>
+        </ConfirmDialog>
       )}
       {bookingItem && canEdit && (
         <BookingDialog
