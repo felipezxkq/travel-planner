@@ -19,51 +19,58 @@ export function TripsScreen() {
   const trips = useTrips();
   return (
     <>
-      <h1>Your trips</h1>
-      {trips.isPending && <p role="status">Loading your trips…</p>}
-      {trips.isError && (
-        <>
-          <ErrorNotice error={trips.error} />
-          <button type="button" onClick={() => void trips.refetch()}>
-            Try again
-          </button>
-        </>
-      )}
-      {trips.data && trips.data.length === 0 && (
-        <p>You are not a participant of any trip yet. Create one below, or ask an organizer to add you.</p>
-      )}
-      {trips.data && trips.data.length > 0 && (
-        <table>
-          <caption className="visually-hidden">Trips you take part in</caption>
-          <thead>
-            <tr>
-              <th scope="col">Trip</th>
-              <th scope="col">Destinations</th>
-              <th scope="col">Dates</th>
-              <th scope="col">Travelers</th>
-              <th scope="col" className="num">
-                Budget
-              </th>
-              <th scope="col">Your role</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="hero">
+        <div className="container hero-main">
+          <p className="eyebrow">Group trips</p>
+          <h1>Your trips</h1>
+        </div>
+      </div>
+      <div className="container page-body">
+        {trips.isPending && <p role="status">Loading your trips…</p>}
+        {trips.isError && (
+          <>
+            <ErrorNotice error={trips.error} />
+            <button type="button" onClick={() => void trips.refetch()}>
+              Try again
+            </button>
+          </>
+        )}
+        {trips.data && trips.data.length === 0 && (
+          <p>You are not a participant of any trip yet. Create one below, or ask an organizer to add you.</p>
+        )}
+        {trips.data && trips.data.length > 0 && (
+          <ul className="trip-grid" aria-label="Trips you take part in">
             {trips.data.map((trip) => (
-              <tr key={trip.id}>
-                <th scope="row">
-                  <a href={tripHref(trip.id)}>{trip.name}</a>
-                </th>
-                <td>{trip.destinations.join(", ")}</td>
-                <td>{formatDateRange(trip.starts_on, trip.ends_on)}</td>
-                <td>{trip.travelers}</td>
-                <td className="num">{formatUsd(trip.budget)}</td>
-                <td>{ROLE_LABEL[trip.role]}</td>
-              </tr>
+              <li key={trip.id} className="trip-card">
+                <div className="trip-card-top">
+                  <div>
+                    <p className="eyebrow-accent">{trip.destinations.join(" · ")}</p>
+                    <h2>
+                      <a href={tripHref(trip.id)}>{trip.name}</a>
+                    </h2>
+                  </div>
+                  <span className={trip.role === "viewer" ? "chip chip-quiet" : "chip"}>{ROLE_LABEL[trip.role]}</span>
+                </div>
+                <dl className="trip-card-facts">
+                  <div>
+                    <dt>Dates</dt>
+                    <dd>{formatDateRange(trip.starts_on, trip.ends_on)}</dd>
+                  </div>
+                  <div>
+                    <dt>Travelers</dt>
+                    <dd>{trip.travelers}</dd>
+                  </div>
+                  <div>
+                    <dt>Budget</dt>
+                    <dd>{formatUsd(trip.budget)}</dd>
+                  </div>
+                </dl>
+              </li>
             ))}
-          </tbody>
-        </table>
-      )}
-      <NewTripForm />
+          </ul>
+        )}
+        <NewTripForm />
+      </div>
     </>
   );
 }
@@ -104,7 +111,13 @@ function NewTripForm() {
       <h2 id="new-trip-title">New trip</h2>
       <p className="muted">You become the organizer. All amounts are in US dollars.</p>
       <form onSubmit={(event) => void onSubmit(event)} noValidate>
-        <TripFormFields idPrefix="new-trip" values={values} onChange={setValues} problems={problems} disabled={saving} />
+        <TripFormFields
+          idPrefix="new-trip"
+          values={values}
+          onChange={setValues}
+          problems={problems}
+          disabled={saving}
+        />
         {hasClientProblems && (
           <p className="notice notice-error" role="alert">
             The trip was not created. Fix the highlighted fields and try again.

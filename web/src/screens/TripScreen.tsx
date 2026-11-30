@@ -41,32 +41,34 @@ export function TripScreen({ tripId, user }: { tripId: string; user: User }) {
   if (state.accessLost) {
     const info = state.error ? describeError(state.error) : null;
     return (
-      <section className="notice notice-error" role="alert">
-        <h1>You no longer have access to this trip</h1>
-        <p>
-          Either you were removed from it, or it does not exist. Nothing more is loaded for it and live updates have
-          stopped.
-        </p>
-        {info && (
-          <p className="request-id">
-            {info.message} · error code {info.code}
-            {info.requestId ? ` · request id ${info.requestId}` : ""}
+      <div className="container page-body">
+        <section className="notice notice-error" role="alert">
+          <h1>You no longer have access to this trip</h1>
+          <p>
+            Either you were removed from it, or it does not exist. Nothing more is loaded for it and live updates have
+            stopped.
           </p>
-        )}
-        <div className="row">
-          <a href={tripsHref}>Back to your trips</a>
-          <button type="button" className="quiet" onClick={state.retryAccess}>
-            Check again
-          </button>
-        </div>
-      </section>
+          {info && (
+            <p className="request-id">
+              {info.message} · error code {info.code}
+              {info.requestId ? ` · request id ${info.requestId}` : ""}
+            </p>
+          )}
+          <div className="row">
+            <a href={tripsHref}>Back to your trips</a>
+            <button type="button" className="quiet" onClick={state.retryAccess}>
+              Check again
+            </button>
+          </div>
+        </section>
+      </div>
     );
   }
 
   if (!trip) {
     if (state.error) {
       return (
-        <>
+        <div className="container page-body">
           <h1>Trip</h1>
           <ErrorNotice error={state.error} context="Loading the trip" />
           <div className="row">
@@ -75,10 +77,14 @@ export function TripScreen({ tripId, user }: { tripId: string; user: User }) {
             </button>
             <a href={tripsHref}>Back to your trips</a>
           </div>
-        </>
+        </div>
       );
     }
-    return <p role="status">Loading the trip…</p>;
+    return (
+      <div className="container page-body">
+        <p role="status">Loading the trip…</p>
+      </div>
+    );
   }
 
   const canEdit = trip.role !== "viewer";
@@ -94,32 +100,36 @@ export function TripScreen({ tripId, user }: { tripId: string; user: User }) {
         isFetching={state.isFetching}
         onRefresh={state.refresh}
       />
-      {state.lastFetchFailed && (
-        <div className="notice notice-warning" role="status">
-          <p className="notice-title">Could not refresh the trip</p>
-          <p>
-            You are looking at the version loaded at {formatInstant(trip.as_of)}. It may be out of date. The page keeps
-            trying; saving is still checked against the latest version on the server.
-          </p>
-          <p className="request-id">{describeError(state.error).message}</p>
-        </div>
-      )}
       <nav aria-label="Trip sections" className="section-nav">
-        {SECTIONS.map(([id, label]) => (
-          <button key={id} type="button" className="link" onClick={() => jumpTo(id)}>
-            {label}
-          </button>
-        ))}
+        <div className="container section-nav-inner">
+          {SECTIONS.map(([id, label]) => (
+            <button key={id} type="button" className="tab" onClick={() => jumpTo(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </nav>
-      <FindingsPanel trip={trip} />
-      <ItineraryPanel trip={trip} canEdit={canEdit} />
-      <SearchPanel trip={trip} canEdit={canEdit} />
-      <BudgetPanel trip={trip} />
-      <BookingsPanel trip={trip} canEdit={canEdit} />
-      <DocumentsPanel trip={trip} canEdit={canEdit} />
-      <ParticipantsPanel trip={trip} canManage={canManage} currentUser={user} />
-      <AssistantPanel trip={trip} />
-      <RulesPanel trip={trip} />
+      <div className="container page-body">
+        {state.lastFetchFailed && (
+          <div className="notice notice-warning" role="status">
+            <p className="notice-title">Could not refresh the trip</p>
+            <p>
+              You are looking at the version loaded at {formatInstant(trip.as_of)}. It may be out of date. The page
+              keeps trying; saving is still checked against the latest version on the server.
+            </p>
+            <p className="request-id">{describeError(state.error).message}</p>
+          </div>
+        )}
+        <FindingsPanel trip={trip} />
+        <ItineraryPanel trip={trip} canEdit={canEdit} />
+        <SearchPanel trip={trip} canEdit={canEdit} />
+        <BudgetPanel trip={trip} />
+        <BookingsPanel trip={trip} canEdit={canEdit} />
+        <DocumentsPanel trip={trip} canEdit={canEdit} />
+        <ParticipantsPanel trip={trip} canManage={canManage} currentUser={user} />
+        <AssistantPanel trip={trip} />
+        <RulesPanel trip={trip} />
+      </div>
     </>
   );
 }

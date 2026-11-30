@@ -82,3 +82,38 @@ export function isNegativeMoney(amount: string): boolean {
 export function absMoney(amount: string): string {
   return amount.startsWith("-") ? amount.slice(1) : amount;
 }
+
+function cents(amount: string): bigint | null {
+  if (!SIGNED_MONEY_PATTERN.test(amount)) {
+    return null;
+  }
+  return BigInt(amount.replace(".", ""));
+}
+
+/**
+ * How large `part` is relative to `whole`, as a percentage from 0 to 100 with one decimal,
+ * for drawing a bar. It is a proportion, never an amount: no figure shown to the user is
+ * derived from it. Integer arithmetic on cents, so the result is exact to the tenth it keeps.
+ */
+export function moneyShare(part: string, whole: string): number {
+  const partCents = cents(part);
+  const wholeCents = cents(whole);
+  if (partCents === null || wholeCents === null || wholeCents <= 0n || partCents <= 0n) {
+    return 0;
+  }
+  const perMille = (partCents * 1000n) / wholeCents;
+  return Number(perMille > 1000n ? 1000n : perMille) / 10;
+}
+
+/** The larger of two amounts, as its original string. Unknown shapes lose to known ones. */
+export function maxMoney(a: string, b: string): string {
+  const aCents = cents(a);
+  const bCents = cents(b);
+  if (aCents === null) {
+    return b;
+  }
+  if (bCents === null) {
+    return a;
+  }
+  return aCents >= bCents ? a : b;
+}

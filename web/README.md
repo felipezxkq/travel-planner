@@ -2,8 +2,10 @@
 
 React 19 + TypeScript (strict) + Vite single-page application for the travel planning platform.
 Server state is handled with TanStack Query; there is no UI component library, only plain CSS
-(`src/styles.css`). Visual polish is not the goal: the UI exists so that every workflow of the
-PRD can be completed and its outcome understood.
+(`src/styles.css`: design tokens first, then components) and two self-hosted variable fonts
+(Fraunces for headings, Inter for text; no request leaves the application's origin). The UI exists
+so that every workflow of the PRD can be completed and its outcome understood: status is always
+carried by text or a symbol as well as colour.
 
 ## Run in development
 

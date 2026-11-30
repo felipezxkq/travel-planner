@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { absMoney, formatUsd, formatUsdLong, isMoney, isNegativeMoney, moneyProblem, normalizeMoneyInput } from "./money";
+import {
+  absMoney,
+  formatUsd,
+  formatUsdLong,
+  isMoney,
+  isNegativeMoney,
+  maxMoney,
+  moneyProblem,
+  moneyShare,
+  normalizeMoneyInput,
+} from "./money";
 
 describe("isMoney (contract pattern ^(0|[1-9][0-9]*)\\.[0-9]{2}$)", () => {
   it.each(["0.00", "420.00", "1500.05", "999999999999999999.99"])("accepts %s", (value) => {
@@ -82,5 +92,31 @@ describe("display", () => {
     expect(isNegativeMoney("-35.50")).toBe(true);
     expect(isNegativeMoney("35.50")).toBe(false);
     expect(isNegativeMoney("-0.00")).toBe(false);
+  });
+});
+
+describe("proportions for the budget bar (never shown as figures)", () => {
+  it("is a percentage with one decimal, computed on integer cents", () => {
+    expect(moneyShare("436.00", "1500.00")).toBe(29);
+    expect(moneyShare("0.01", "3.00")).toBe(0.3);
+    expect(moneyShare("1500.00", "1500.00")).toBe(100);
+  });
+
+  it("never leaves the 0 to 100 range and never divides by zero", () => {
+    expect(moneyShare("2000.00", "1500.00")).toBe(100);
+    expect(moneyShare("-5.00", "1500.00")).toBe(0);
+    expect(moneyShare("10.00", "0.00")).toBe(0);
+    expect(moneyShare("abc", "1500.00")).toBe(0);
+  });
+
+  it("stays exact for amounts far beyond what a float can hold", () => {
+    expect(moneyShare("999999999999999999.99", "999999999999999999.99")).toBe(100);
+    expect(moneyShare("499999999999999999.99", "999999999999999999.98")).toBe(50);
+  });
+
+  it("picks the larger amount without changing its text", () => {
+    expect(maxMoney("1500.00", "1620.50")).toBe("1620.50");
+    expect(maxMoney("1500.00", "999.99")).toBe("1500.00");
+    expect(maxMoney("abc", "999.99")).toBe("999.99");
   });
 });

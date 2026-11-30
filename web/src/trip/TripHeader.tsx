@@ -8,7 +8,7 @@ import { keys } from "../api/queries";
 import { ActionStatus } from "../components/ActionStatus";
 import { TripFormFields } from "../components/TripFormFields";
 import { describeError } from "../lib/errors";
-import { formatUsd } from "../lib/money";
+import { absMoney, formatUsd, maxMoney, moneyShare } from "../lib/money";
 import { formatDateRange, formatInstant } from "../lib/time";
 import {
   TRIP_FORM_FIELDS,
@@ -55,79 +55,102 @@ export function TripHeader({ trip, canEdit, sync, lastFetchFailed, isFetching, o
   }
 
   return (
-    <header className="trip-header">
-      <div className="row row-spread">
-        <h1>{trip.name}</h1>
-        <p className="row">
-          <span className={live ? "live live-live" : "live live-reconnecting"} role="status">
-            <span aria-hidden="true">{live ? "●" : "○"}</span> {connectionLabel(sync, lastFetchFailed)}
-          </span>
-          <button type="button" className="quiet" onClick={onRefresh} disabled={isFetching}>
-            {isFetching ? "Refreshing…" : "Refresh now"}
-          </button>
-        </p>
+    <header className="hero">
+      <div className="container">
+        <div className="hero-grid">
+          <div className="hero-main">
+            <p className="eyebrow">
+              {trip.destinations.join(" · ")} · {formatDateRange(trip.starts_on, trip.ends_on)} · {trip.travelers}{" "}
+              {trip.travelers === 1 ? "traveler" : "travelers"}
+            </p>
+            <h1>{trip.name}</h1>
+            <p className="hero-chips">
+              <span className={live ? "live live-live" : "live live-reconnecting"} role="status">
+                <span aria-hidden="true">{live ? "●" : "○"}</span> {connectionLabel(sync, lastFetchFailed)}
+              </span>
+              <span className="chip chip-on-ink">Your role: {ROLE_LABEL[trip.role]}</span>
+              <span className="hero-meta">
+                Version {trip.seq} · as of {formatInstant(trip.as_of)}
+              </span>
+            </p>
+            <p className="hero-help">{ROLE_HELP[trip.role]}</p>
+            {!live && (
+              <p className="hero-help">
+                Live updates are not connected right now. The trip is still re-read every 25 seconds and when you return
+                to this window, so what you see stays correct, only less immediate.
+              </p>
+            )}
+            <div className="hero-chips">
+              {canEdit && !editing && (
+                <button
+                  type="button"
+                  className="on-ink-solid"
+                  onClick={() => {
+                    action.clear();
+                    setFormEpoch((epoch) => epoch + 1);
+                    setEditing(true);
+                  }}
+                >
+                  Edit details
+                </button>
+              )}
+              <button type="button" className="on-ink" onClick={onRefresh} disabled={isFetching}>
+                {isFetching ? "Refreshing…" : "Refresh now"}
+              </button>
+            </div>
+          </div>
+          <BudgetMeter trip={trip} />
+        </div>
+        {canEdit && editing && (
+          <div className="hero-extra">
+            <DetailsForm
+              key={formEpoch}
+              trip={trip}
+              action={action}
+              onClose={() => setEditing(false)}
+              onStartOver={() => void startOverFromLatest()}
+            />
+          </div>
+        )}
+        {!editing && <ActionStatus action={action} />}
       </div>
-      <dl className="facts">
-        <div>
-          <dt>Destinations</dt>
-          <dd>{trip.destinations.join(", ")}</dd>
-        </div>
-        <div>
-          <dt>Dates</dt>
-          <dd>{formatDateRange(trip.starts_on, trip.ends_on)}</dd>
-        </div>
-        <div>
-          <dt>Travelers</dt>
-          <dd>{trip.travelers}</dd>
-        </div>
-        <div>
-          <dt>Budget</dt>
-          <dd>
-            {formatUsd(trip.budget)} <span className="muted">{trip.currency}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Your role</dt>
-          <dd>
-            <strong>{ROLE_LABEL[trip.role]}</strong> <span className="muted">{ROLE_HELP[trip.role]}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Version</dt>
-          <dd>
-            {trip.seq} <span className="muted">as of {formatInstant(trip.as_of)}</span>
-          </dd>
-        </div>
-      </dl>
-      {!live && (
-        <p className="muted">
-          Live updates are not connected right now. The trip is still re-read every 25 seconds and when you return to
-          this window, so what you see stays correct, only less immediate.
-        </p>
-      )}
-      {canEdit && !editing && (
-        <button
-          type="button"
-          onClick={() => {
-            action.clear();
-            setFormEpoch((epoch) => epoch + 1);
-            setEditing(true);
-          }}
-        >
-          Edit details
-        </button>
-      )}
-      {canEdit && editing && (
-        <DetailsForm
-          key={formEpoch}
-          trip={trip}
-          action={action}
-          onClose={() => setEditing(false)}
-          onStartOver={() => void startOverFromLatest()}
-        />
-      )}
-      {!editing && <ActionStatus action={action} />}
     </header>
+  );
+}
+
+/**
+ * The budget at a glance. Every figure is the backend's string; only the widths of the bar are
+ * computed here, as proportions of the larger of budget and total.
+ */
+function BudgetMeter({ trip }: { trip: TripView }) {
+  const costs = trip.costs;
+  const whole = maxMoney(costs.budget, costs.total);
+  const parts = [
+    ["confirmed", "Confirmed", costs.confirmed],
+    ["pending", "Pending", costs.pending],
+    ["estimated", "Estimates", costs.estimated],
+  ] as const;
+  return (
+    <section className={costs.over_budget ? "meter meter-over" : "meter"} aria-label="Budget at a glance">
+      <div className="meter-head">
+        <span className="meter-label">{costs.over_budget ? "Over budget by" : "Remaining"}</span>
+        <span>of {formatUsd(costs.budget)} budget</span>
+      </div>
+      <p className="meter-figure">{formatUsd(costs.over_budget ? absMoney(costs.remaining) : costs.remaining)}</p>
+      <div className="meter-bar" aria-hidden="true">
+        {parts.map(([key, , amount]) => (
+          <span key={key} className={`meter-${key}`} style={{ width: `${moneyShare(amount, whole)}%` }} />
+        ))}
+      </div>
+      <ul className="meter-legend">
+        {parts.map(([key, label, amount]) => (
+          <li key={key}>
+            <i className={`meter-${key}`} aria-hidden="true" />
+            {label} {formatUsd(amount)}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -196,7 +219,13 @@ function DetailsForm({ trip, action, onClose, onStartOver }: DetailsFormProps) {
           </button>
         </div>
       )}
-      <TripFormFields idPrefix="edit-trip" values={values} onChange={setValues} problems={problems} disabled={action.busy} />
+      <TripFormFields
+        idPrefix="edit-trip"
+        values={values}
+        onChange={setValues}
+        problems={problems}
+        disabled={action.busy}
+      />
       {Object.keys(clientProblems).length > 0 && (
         <p className="notice notice-error" role="alert">
           Nothing was saved. Fix the highlighted fields and try again.

@@ -6,9 +6,17 @@ import { fetchAssistantStatus, streamChat } from "../api/assistant";
 import type { TripView } from "../api/client";
 import { keys } from "../api/queries";
 import { ErrorNotice } from "../components/ErrorNotice";
-import { applyStreamEvent, emptyAnswer, failAnswer, finishStream, toWireMessages, toolLineText } from "../lib/assistant";
+import {
+  applyStreamEvent,
+  emptyAnswer,
+  failAnswer,
+  finishStream,
+  toWireMessages,
+  toolLineText,
+} from "../lib/assistant";
 import type { AssistantTurn, Turn } from "../lib/assistant";
 import { describeError } from "../lib/errors";
+import { richTokens } from "../lib/richText";
 
 const ANSWER_NOTE: Record<AssistantTurn["state"], string | null> = {
   streaming: "Writing…",
@@ -32,8 +40,18 @@ export function AssistantPanel({ trip }: { trip: TripView }) {
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
 
+  const log = useRef<HTMLDivElement | null>(null);
+
   // Leaving the trip (or the page) aborts an answer in progress.
   useEffect(() => () => controller.current?.abort(), []);
+
+  // Keep the newest text in view while an answer is being written.
+  useEffect(() => {
+    const element = log.current;
+    if (element) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [turns]);
 
   const ready = status.data?.model_configured === true;
 
@@ -90,8 +108,8 @@ export function AssistantPanel({ trip }: { trip: TripView }) {
       <h2 id="assistant-title">Assistant</h2>
       <p className="notice notice-info">
         The assistant can only <strong>read</strong> this trip, search options and <strong>recommend</strong>. It cannot
-        change the itinerary or book anything, for any role. To act on its advice, use the sections above yourself.
-        Its figures come from the same data you see here; check them before booking.
+        change the itinerary or book anything, for any role. To act on its advice, use the sections above yourself. Its
+        figures come from the same data you see here; check them before booking.
       </p>
 
       {status.isPending && <p role="status">Checking whether the assistant is available…</p>}
@@ -111,7 +129,7 @@ export function AssistantPanel({ trip }: { trip: TripView }) {
       )}
       {status.data?.model_configured && status.data.model && <p className="muted">Model: {status.data.model}</p>}
 
-      <div className="chat" role="log" aria-live="polite" aria-label="Conversation with the assistant">
+      <div ref={log} className="chat" role="log" aria-live="polite" aria-label="Conversation with the assistant">
         {turns.length === 0 && (
           <p className="muted">
             No conversation yet. Example: “Find an activity in {trip.destinations[0] ?? "the destination"} that fits the
@@ -136,7 +154,21 @@ export function AssistantPanel({ trip }: { trip: TripView }) {
                   ))}
                 </ul>
               )}
-              {turn.content !== "" && <p className="pre-wrap">{turn.content}</p>}
+              {turn.content !== "" && (
+                <p className="pre-wrap">
+                  {richTokens(turn.content).map((token, position) =>
+                    token.kind === "strong" ? (
+                      <strong key={position}>{token.text}</strong>
+                    ) : token.kind === "code" ? (
+                      <span key={position} className="code">
+                        {token.text}
+                      </span>
+                    ) : (
+                      token.text
+                    ),
+                  )}
+                </p>
+              )}
               {ANSWER_NOTE[turn.state] && <p className="muted">{ANSWER_NOTE[turn.state]}</p>}
               {turn.state === "error" && turn.error && (
                 <p className="notice notice-error" role="alert">

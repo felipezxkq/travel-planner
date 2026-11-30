@@ -76,3 +76,18 @@ export function currentAgeSeconds(reportedAgeSeconds: number, receivedAtMs: numb
 export function formatDateRange(startsOn: string, endsOn: string): string {
   return startsOn === endsOn ? startsOn : `${startsOn} to ${endsOn}`;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Month and day of a date or date-time as written ("2030-06-10T07:40:00+01:00" -> Jun, 10),
+ * with no conversion to the viewer's zone. Null when the text does not start with a date.
+ */
+export function dayParts(value: string): { month: string; day: string } | null {
+  const match = /^\d{4}-(\d{2})-(\d{2})/.exec(value);
+  const month = match ? MONTHS[Number(match[1]) - 1] : undefined;
+  if (!match || !month) {
+    return null;
+  }
+  return { month, day: String(Number(match[2])) };
+}

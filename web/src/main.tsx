@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import { createQueryClient } from "./api/queries";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/inter";
 import "./styles.css";
 
 const root = document.getElementById("root");
